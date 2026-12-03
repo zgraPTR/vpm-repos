@@ -9,6 +9,7 @@ on:
     paths:
       - source.json
       - Website/**
+      - .github/workflows/build-listing.yml
 
 # Sets permissions of the GITHUB_TOKEN to allow deployment to GitHub Pages
 permissions:
@@ -51,7 +52,19 @@ jobs:
           key: ${{ runner.os }}-${{ hashFiles('**/global.json', '**/*.csproj') }}
           
       - name: Build Package Version Listing
-        run: ${{env.pathToCi}}/build.cmd BuildMultiPackageListing --root ${{env.pathToCi}} --list-publish-directory $GITHUB_WORKSPACE/${{env.listPublishDirectory}}
+        # The action's build can fail with a transient file lock on
+        # PackageBuilder.deps.json (MSBuild GenerateDepsFile). That is a runner-side
+        # race, not a repo-content problem, so retry with a clean build output.
+        run: |
+          for attempt in 1 2 3; do
+            if "${{env.pathToCi}}/build.cmd" BuildMultiPackageListing --root "${{env.pathToCi}}" --list-publish-directory "$GITHUB_WORKSPACE/${{env.listPublishDirectory}}"; then
+              exit 0
+            fi
+            dotnet build-server shutdown
+            rm -rf "${{env.pathToCi}}/PackageBuilder/bin" "${{env.pathToCi}}/PackageBuilder/obj"
+            sleep 5
+          done
+          exit 1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
  
