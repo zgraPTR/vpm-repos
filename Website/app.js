@@ -47,6 +47,36 @@ const setTheme = () => {
 
   const packageGrid = document.getElementById('packageGrid');
 
+  // @fluentui/web-components changed its dialog implementation across versions:
+  // older templates styled a nested `.control` div, newer ones render a native
+  // <dialog> and expose show()/hide(). Handle both so a CDN version drift cannot
+  // break the handlers below.
+  const dialogControl = dialog => dialog.shadowRoot?.querySelector('.control') ?? dialog.shadowRoot?.querySelector('dialog');
+  const openDialog = dialog => {
+    dialog.hidden = false;
+    if (typeof dialog.show === 'function') dialog.show();
+  };
+  const closeDialog = dialog => {
+    if (typeof dialog.hide === 'function') dialog.hide();
+    dialog.hidden = true;
+  };
+
+  const copyField = async (field, button) => {
+    const input = field.shadowRoot?.querySelector('input') ?? field;
+    if (typeof input.select === 'function') input.select();
+    try {
+      await navigator.clipboard.writeText(field.value ?? '');
+    } catch {
+      // The Clipboard API can be blocked by browser permissions; the legacy path needs a live selection.
+      document.execCommand('copy');
+    }
+    if (!button) return;
+    button.appearance = 'accent';
+    setTimeout(() => {
+      button.appearance = 'neutral';
+    }, 1000);
+  };
+
   const searchInput = document.getElementById('searchInput');
   searchInput.addEventListener('input', ({ target: { value = '' }}) => {
     const items = packageGrid.querySelectorAll('fluent-data-grid-row[row-type="default"]');
@@ -69,22 +99,16 @@ const setTheme = () => {
   const urlBarHelpButton = document.getElementById('urlBarHelp');
   const addListingToVccHelp = document.getElementById('addListingToVccHelp');
   urlBarHelpButton.addEventListener('click', () => {
-    addListingToVccHelp.hidden = false;
+    openDialog(addListingToVccHelp);
   });
   const addListingToVccHelpClose = document.getElementById('addListingToVccHelpClose');
   addListingToVccHelpClose.addEventListener('click', () => {
-    addListingToVccHelp.hidden = true;
+    closeDialog(addListingToVccHelp);
   });
 
   const vccListingInfoUrlFieldCopy = document.getElementById('vccListingInfoUrlFieldCopy');
   vccListingInfoUrlFieldCopy.addEventListener('click', () => {
-    const vccUrlField = document.getElementById('vccListingInfoUrlField');
-    vccUrlField.select();
-    navigator.clipboard.writeText(vccUrlField.value);
-    vccUrlFieldCopy.appearance = 'accent';
-    setTimeout(() => {
-      vccUrlFieldCopy.appearance = 'neutral';
-    }, 1000);
+    copyField(document.getElementById('vccListingInfoUrlField'), vccListingInfoUrlFieldCopy);
   });
 
   const vccAddRepoButton = document.getElementById('vccAddRepoButton');
@@ -92,13 +116,7 @@ const setTheme = () => {
 
   const vccUrlFieldCopy = document.getElementById('vccUrlFieldCopy');
   vccUrlFieldCopy.addEventListener('click', () => {
-    const vccUrlField = document.getElementById('vccUrlField');
-    vccUrlField.select();
-    navigator.clipboard.writeText(vccUrlField.value);
-    vccUrlFieldCopy.appearance = 'accent';
-    setTimeout(() => {
-      vccUrlFieldCopy.appearance = 'neutral';
-    }, 1000);
+    copyField(document.getElementById('vccUrlField'), vccUrlFieldCopy);
   });
 
   const rowMoreMenu = document.getElementById('rowMoreMenu');
@@ -135,14 +153,16 @@ const setTheme = () => {
   const packageInfoModal = document.getElementById('packageInfoModal');
   const packageInfoModalClose = document.getElementById('packageInfoModalClose');
   packageInfoModalClose.addEventListener('click', () => {
-    packageInfoModal.hidden = true;
+    closeDialog(packageInfoModal);
   });
 
   // Fluent dialogs use nested shadow-rooted elements, so we need to use JS to style them
-  const modalControl = packageInfoModal.shadowRoot.querySelector('.control');
-  modalControl.style.maxHeight = "90%";
-  modalControl.style.transition = 'height 0.2s ease-in-out';
-  modalControl.style.overflowY = 'hidden';
+  const modalControl = dialogControl(packageInfoModal);
+  if (modalControl) {
+    modalControl.style.maxHeight = "90%";
+    modalControl.style.transition = 'height 0.2s ease-in-out';
+    modalControl.style.overflowY = 'hidden';
+  }
 
   const packageInfoName = document.getElementById('packageInfoName');
   const packageInfoId = document.getElementById('packageInfoId');
@@ -204,9 +224,10 @@ const setTheme = () => {
         packageInfoDependencies.appendChild(depRow);
       });
 
-      packageInfoModal.hidden = false;
+      openDialog(packageInfoModal);
 
       setTimeout(() => {
+        if (!modalControl) return;
         const height = packageInfoModal.querySelector('.col').clientHeight;
         modalControl.style.setProperty('--dialog-height', `${height + 14}px`);
       }, 1);
@@ -215,17 +236,11 @@ const setTheme = () => {
 
   const packageInfoVccUrlFieldCopy = document.getElementById('packageInfoVccUrlFieldCopy');
   packageInfoVccUrlFieldCopy.addEventListener('click', () => {
-    const vccUrlField = document.getElementById('packageInfoVccUrlField');
-    vccUrlField.select();
-    navigator.clipboard.writeText(vccUrlField.value);
-    vccUrlFieldCopy.appearance = 'accent';
-    setTimeout(() => {
-      vccUrlFieldCopy.appearance = 'neutral';
-    }, 1000);
+    copyField(document.getElementById('packageInfoVccUrlField'), packageInfoVccUrlFieldCopy);
   });
 
   const packageInfoListingHelp = document.getElementById('packageInfoListingHelp');
   packageInfoListingHelp.addEventListener('click', () => {
-    addListingToVccHelp.hidden = false;
+    openDialog(addListingToVccHelp);
   });
 })();

@@ -1,10 +1,14 @@
 name: Build Repo Listing
 
 on: 
+  # Can also be triggered from another repo (e.g. Emoview's release workflow) via
+  # POST /repos/{owner}/{repo}/actions/workflows/build-listing.yml/dispatches
   workflow_dispatch:
   push:
     branches: main
-    paths: source.json
+    paths:
+      - source.json
+      - Website/**
 
 # Sets permissions of the GITHUB_TOKEN to allow deployment to GitHub Pages
 permissions:
